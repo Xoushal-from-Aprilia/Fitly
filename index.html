@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FitTracker - La tua salute</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome per Icone -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- GSAP per Animazioni -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #303F9F;
+            --dark: #121212;
+            --card-bg: #1E1E1E;
+            --text-main: #ffffff;
+            --text-sec: #a0a0a0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--dark);
+            color: var(--text-main);
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent; /* Rimuove highlight blu su mobile */
+        }
+
+        /* Utility per nascondere scrollbar ma mantenere funzionalità */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Glassmorphism leggero */
+        .glass-panel {
+            background: rgba(30, 30, 30, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Colore custom richiesto */
+        .bg-brand { background-color: var(--primary); }
+        .text-brand { color: var(--primary); }
+        .border-brand { border-color: var(--primary); }
+
+        /* Input styling personalizzato */
+        .custom-input {
+            background: #2A2A2A;
+            border: 1px solid #333;
+            color: white;
+            transition: all 0.3s ease;
+        }
+        .custom-input:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(48, 63, 159, 0.3);
+        }
+
+        /* Animazioni custom */
+        .page-section {
+            display: none; /* Nascosto di default */
+            opacity: 0;
+            padding-bottom: 80px; /* Spazio per la navbar */
+        }
+        
+        .page-section.active {
+            display: block;
+        }
+
+        /* Floating Action Button style pulsing */
+        .pulse-shadow {
+            box-shadow: 0 0 0 0 rgba(48, 63, 159, 0.7);
+            animation: pulse-blue 2s infinite;
+        }
+
+        @keyframes pulse-blue {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(48, 63, 159, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(48, 63, 159, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(48, 63, 159, 0); }
+        }
+
+        /* Calendar Grid */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+        .calendar-day {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            position: relative;
+            cursor: pointer;
+        }
+        .has-cheat::after {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background-color: #ef4444; /* Rosso per lo sgarro */
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col relative text-sm sm:text-base">
+
+    <!-- OVERLAY DI BENVENUTO (Primo avvio) -->
+    <div id="onboarding" class="fixed inset-0 z-50 bg-[#121212] flex flex-col justify-center items-center p-6 hidden">
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 bg-brand rounded-full flex items-center justify-center mx-auto mb-4 text-3xl ">
+                <i class="fas fa-bullseye text-white"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-white mb-2">Benvenuto/a</h1>
+            <p class="text-gray-400">Configuriamo il tuo percorso.</p>
+        </div>
+        
+        <form id="setupForm" class="w-full max-w-sm space-y-4">
+            <div>
+                <label class="text-xs text-gray-500 uppercase tracking-wider">Nome</label>
+                <input type="text" id="setupName" class="w-full p-4 rounded-xl custom-input mt-1" placeholder="Il tuo nome" required>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="text-xs text-gray-500 uppercase tracking-wider">Peso Attuale (kg)</label>
+                    <input type="number" id="setupWeight" step="0.1" class="w-full p-4 rounded-xl custom-input mt-1" placeholder="0.0" required>
+                </div>
+                <div>
+                    <label class="text-xs text-gray-500 uppercase tracking-wider">Obiettivo (kg)</label>
+                    <input type="number" id="setupGoal" step="0.1" class="w-full p-4 rounded-xl custom-input mt-1" placeholder="0.0" required>
+                </div>
+            </div>
+             <div>
+                <label class="text-xs text-gray-500 uppercase tracking-wider">Altezza (cm)</label>
+                <input type="number" id="setupHeight" class="w-full p-4 rounded-xl custom-input mt-1" placeholder="175" required>
+            </div>
+            
+            <button type="submit" class="w-full bg-brand text-white font-bold py-4 rounded-xl mt-6 shadow-lg shadow-indigo-900/50 active:scale-95 transition-transform">
+                Inizia il percorso
+            </button>
+        </form>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <main id="app-container" class="flex-1 overflow-y-auto no-scrollbar relative w-full max-w-md mx-auto bg-[#121212]">
+        
+        <!-- HEADER COMUNE -->
+        <header class="p-6 pt-10 flex justify-between items-center bg-gradient-to-b from-[#121212] to-transparent sticky top-0 z-10">
+            <div>
+                <p class="text-gray-400 text-xs uppercase tracking-widest mb-1" id="headerDate">DATA DI OGGI</p>
+                <h1 class="text-2xl font-bold text-white" id="headerTitle">Dashboard</h1>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center border border-gray-700" id="userAvatar">
+                <i class="fas fa-user text-gray-400"></i>
+            </div>
+        </header>
+
+        <!-- DASHBOARD SECTION -->
+        <section id="home" class="page-section active px-6">
+            <!-- Peso Card -->
+            <div class="glass-panel rounded-2xl p-6 mb-6 relative overflow-hidden">
+                <div class="absolute -right-10 -top-10 w-40 h-40 bg-brand opacity-10 rounded-full blur-3xl"></div>
+                
+                <div class="flex justify-between items-end mb-4">
+                    <div>
+                        <p class="text-gray-400 text-sm">Peso Attuale</p>
+                        <div class="flex items-baseline gap-2">
+                            <h2 class="text-4xl font-bold text-white" id="dashCurrentWeight">--</h2>
+                            <span class="text-gray-500">kg</span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-gray-400 text-sm">Obiettivo</p>
+                        <p class="text-xl font-semibold text-brand" id="dashGoalWeight">-- kg</p>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="w-full bg-gray-800 h-3 rounded-full overflow-hidden mb-2">
+                    <div id="weightProgress" class="h-full bg-brand rounded-full transition-all duration-1000 ease-out" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-500">
+                    <span>Partenza: <span id="dashStartWeight">--</span></span>
+                    <span id="progressText">0% completato</span>
+                </div>
+
+                <button onclick="openWeightUpdateModal()" class="mt-4 w-full py-3 bg-[#2A2A2A] rounded-xl text-sm font-semibold hover:bg-[#333] transition-colors flex items-center justify-center gap-2">
+                    <i class="fas fa-plus-circle text-brand"></i> Aggiorna Peso
+                </button>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="glass-panel p-4 rounded-2xl flex flex-col items-center justify-center text-center">
+                    <div class="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center mb-2">
+                        <i class="fas fa-heartbeat text-green-500"></i>
+                    </div>
+                    <p class="text-xs text-gray-400">BMI</p>
+                    <p class="text-xl font-bold" id="dashBMI">--</p>
+                    <p class="text-[10px] text-gray-500" id="dashBMIStatus">Calcolo...</p>
+                </div>
+                <div class="glass-panel p-4 rounded-2xl flex flex-col items-center justify-center text-center">
+                    <div class="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center mb-2">
+                        <i class="fas fa-pizza-slice text-red-500"></i>
+                    </div>
+                    <p class="text-xs text-gray-400">Sgarri Mese</p>
+                    <p class="text-xl font-bold" id="dashCheatCount">0</p>
+                    <p class="text-[10px] text-gray-500">Questo mese</p>
+                </div>
+            </div>
+
+            <!-- Chart -->
+            <div class="glass-panel p-4 rounded-2xl">
+                <h3 class="text-sm font-semibold mb-4 text-gray-300">Andamento Peso</h3>
+                <div class="h-48 w-full">
+                    <canvas id="weightChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- CALENDAR SECTION -->
+        <section id="calendar" class="page-section px-6">
+            <div class="glass-panel p-4 rounded-2xl mb-6">
+                <div class="flex justify-between items-center mb-6">
+                    <button id="prevMonth" class="p-2 hover:bg-white/10 rounded-full"><i class="fas fa-chevron-left"></i></button>
+                    <h2 class="text-lg font-bold" id="currentMonthYear">Gennaio 2024</h2>
+                    <button id="nextMonth" class="p-2 hover:bg-white/10 rounded-full"><i class="fas fa-chevron-right"></i></button>
+                </div>
+                
+                <div class="grid grid-cols-7 gap-4 mb-2 text-center text-xs text-gray-500 font-bold">
+                    <div>L</div><div>M</div><div>M</div><div>G</div><div>V</div><div>S</div><div>D</div>
+                </div>
+                <div id="calendarGrid" class="calendar-grid">
+                    <!-- Days injected by JS -->
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <h3 class="text-lg font-bold mb-4">Storico Sgarri</h3>
+                <div id="cheatList" class="space-y-3">
+                    <!-- Lista sgarri -->
+                </div>
+            </div>
+        </section>
+
+        <!-- DIET SECTION -->
+        <section id="diet" class="page-section px-6">
+            <div class="flex gap-2 overflow-x-auto pb-4 no-scrollbar mb-4" id="dietDaysNav">
+                <!-- Day buttons -->
+            </div>
+
+            <div class="glass-panel p-6 rounded-2xl relative min-h-[300px]">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-white" id="dietActiveDayTitle">Lunedì</h2>
+                    <button onclick="saveDiet()" class="text-xs bg-brand px-3 py-1 rounded-full text-white">Salva</button>
+                </div>
+                <textarea id="dietText" class="w-full h-64 bg-transparent text-gray-300 border-none focus:ring-0 resize-none text-base leading-relaxed p-0 placeholder-gray-700" placeholder="Scrivi qui la tua dieta per questo giorno...&#10;- Colazione: Avena&#10;- Pranzo: Riso e Pollo&#10;..."></textarea>
+            </div>
+        </section>
+
+        <!-- PROFILE SECTION -->
+        <section id="profile" class="page-section px-6">
+            <div class="glass-panel p-6 rounded-2xl mb-6 text-center">
+                <div class="w-24 h-24 bg-gray-700 rounded-full mx-auto mb-4 flex items-center justify-center text-3xl border-2 border-brand relative">
+                    <span id="profileInitials">U</span>
+                    <div class="absolute bottom-0 right-0 w-8 h-8 bg-[#2A2A2A] rounded-full flex items-center justify-center border border-gray-600">
+                        <i class="fas fa-pen text-xs text-gray-400"></i>
+                    </div>
+                </div>
+                <h2 class="text-2xl font-bold" id="profileNameDisplay">Utente</h2>
+                <p class="text-gray-500 text-sm">Guerriero della salute</p>
+            </div>
+
+            <form id="profileForm" class="space-y-4">
+                <div class="glass-panel p-6 rounded-2xl space-y-4">
+                    <h3 class="text-sm font-bold text-gray-400 uppercase mb-4">Misure Corporee</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs text-gray-500">Peso (kg)</label>
+                            <input type="number" id="profileWeight" step="0.1" class="w-full bg-[#2A2A2A] rounded-lg p-3 text-white border border-transparent focus:border-brand outline-none mt-1">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-500">Altezza (cm)</label>
+                            <input type="number" id="profileHeight" class="w-full bg-[#2A2A2A] rounded-lg p-3 text-white border border-transparent focus:border-brand outline-none mt-1">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-panel p-6 rounded-2xl space-y-4">
+                    <h3 class="text-sm font-bold text-gray-400 uppercase mb-4">Obiettivi & Info</h3>
+                    <div>
+                        <label class="text-xs text-gray-500">Peso Obiettivo (kg)</label>
+                        <input type="number" id="profileGoal" step="0.1" class="w-full bg-[#2A2A2A] rounded-lg p-3 text-white border border-transparent focus:border-brand outline-none mt-1">
+                    </div>
+                     <div>
+                        <label class="text-xs text-gray-500">Nome</label>
+                        <input type="text" id="profileName" class="w-full bg-[#2A2A2A] rounded-lg p-3 text-white border border-transparent focus:border-brand outline-none mt-1">
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-500">Genere</label>
+                        <select id="profileGender" class="w-full bg-[#2A2A2A] rounded-lg p-3 text-white border border-transparent focus:border-brand outline-none mt-1">
+                            <option value="male">Uomo</option>
+                            <option value="female">Donna</option>
+                            <option value="other">Altro</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="button" onclick="saveProfileChanges()" class="w-full bg-brand text-white font-bold py-4 rounded-xl shadow-lg active:scale-95 transition-transform">
+                    Salva Modifiche
+                </button>
+                
+                <button type="button" onclick="resetApp()" class="w-full bg-transparent border border-red-900 text-red-500 py-3 rounded-xl text-sm hover:bg-red-900/10 transition-colors">
+                    Reset Dati (Attenzione)
+                </button>
+            </form>
+        </section>
+
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="fixed bottom-0 left-0 w-full bg-[#121212]/90 backdrop-blur-md border-t border-white/5 pb-safe z-40 max-w-md mx-auto right-0">
+        <div class="flex justify-around items-center h-16 px-2">
+            <button onclick="router('home')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-brand" data-target="home">
+                <i class="fas fa-home text-xl mb-1 transition-transform"></i>
+                <span class="text-[10px] font-medium">Home</span>
+            </button>
+            <button onclick="router('calendar')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-gray-500" data-target="calendar">
+                <i class="fas fa-calendar-alt text-xl mb-1 transition-transform"></i>
+                <span class="text-[10px] font-medium">Sgarri</span>
+            </button>
+            <button onclick="router('diet')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-gray-500" data-target="diet">
+                <i class="fas fa-utensils text-xl mb-1 transition-transform"></i>
+                <span class="text-[10px] font-medium">Dieta</span>
+            </button>
+            <button onclick="router('profile')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-gray-500" data-target="profile">
+                <i class="fas fa-user text-xl mb-1 transition-transform"></i>
+                <span class="text-[10px] font-medium">Profilo</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODAL: ADD CHEAT MEAL -->
+    <div id="cheatModal" class="fixed inset-0 z-50 bg-black/80 hidden flex items-center justify-center p-4 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-[#1E1E1E] w-full max-w-xs rounded-2xl p-6 transform scale-95 transition-transform duration-300" id="cheatModalContent">
+            <h3 class="text-xl font-bold text-white mb-2">Giorno di Sgarro?</h3>
+            <p class="text-gray-400 text-sm mb-4" id="cheatModalDate">Data selezionata</p>
+            <textarea id="cheatInput" class="w-full bg-[#2A2A2A] rounded-lg p-3 text-white border border-gray-700 focus:border-brand outline-none h-32 resize-none mb-4" placeholder="Cosa hai mangiato? (es. Pizza, Gelato...)"></textarea>
+            <div class="flex gap-3">
+                <button onclick="closeCheatModal()" class="flex-1 py-3 bg-transparent border border-gray-700 text-gray-300 rounded-xl">Annulla</button>
+                <button onclick="saveCheatMeal()" class="flex-1 py-3 bg-brand text-white rounded-xl font-bold">Salva</button>
+            </div>
+            <button onclick="deleteCheatMeal()" id="deleteCheatBtn" class="w-full mt-3 text-red-500 text-xs py-2 hidden">Rimuovi Sgarro</button>
+        </div>
+    </div>
+
+   <!-- MODAL: UPDATE WEIGHT -->
+    <div id="weightModal" class="fixed inset-0 z-50 bg-black/80 hidden flex items-center justify-center p-4 backdrop-blur-sm opacity-0">
+        <div class="bg-[#1E1E1E] w-full max-w-xs rounded-2xl p-6 transform scale-95">
+            <h3 class="text-xl font-bold text-white mb-2">Aggiorna Peso</h3>
+            <p class="text-gray-400 text-sm mb-4">Inserisci il tuo peso odierno.</p>
+            <input type="number" id="newWeightInput" step="0.1" class="w-full text-center text-3xl font-bold bg-transparent border-b-2 border-brand text-white py-2 mb-6 focus:outline-none" placeholder="0.0">
+            <div class="flex gap-3">
+                <button onclick="closeWeightModal()" class="flex-1 py-3 bg-transparent border border-gray-700 text-gray-300 rounded-xl">Annulla</button>
+                <button onclick="confirmWeightUpdate()" class="flex-1 py-3 bg-brand text-white rounded-xl font-bold">Salva</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- STATE MANAGEMENT ---
+        const defaultState = {
+            profile: {
+                name: '',
+                currentWeight: 0,
+                startWeight: 0,
+                goalWeight: 0,
+                height: 0,
+                gender: 'male'
+            },
+            weightHistory: [], // { date: 'YYYY-MM-DD', weight: 80 }
+            cheats: {}, // { 'YYYY-MM-DD': 'Pizza' }
+            diet: { // 0 = Domenica, 1 = Lunedì...
+                1: "", 2: "", 3: "", 4: "", 5: "", 6: "", 0: ""
+            }
+        };
+
+        let appState = JSON.parse(localStorage.getItem('fitTrackerData')) || null;
+        
+        // Setup Date info
+        const daysMap = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
+        let currentCalendarDate = new Date();
+        let selectedDietDay = new Date().getDay();
+        // Fix for Sunday=0 to match logic if needed, but array indexing is fine.
+        if (selectedDietDay === 0) selectedDietDay = 0; // Explicitly handle Sunday
+        
+        // Chart instance
+        let weightChartInstance = null;
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!appState) {
+                // Show Onboarding
+                document.getElementById('onboarding').classList.remove('hidden');
+            } else {
+                initApp();
+            }
+
+            // Set Header Date
+            const today = new Date();
+            document.getElementById('headerDate').textContent = today.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+
+            // Init Diet Navigation
+            renderDietNav();
+        });
+
+        // --- ONBOARDING LOGIC ---
+        document.getElementById('setupForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('setupName').value;
+            const weight = parseFloat(document.getElementById('setupWeight').value);
+            const goal = parseFloat(document.getElementById('setupGoal').value);
+            const height = parseInt(document.getElementById('setupHeight').value);
+
+            appState = JSON.parse(JSON.stringify(defaultState));
+            appState.profile = { name, currentWeight: weight, startWeight: weight, goalWeight: goal, height, gender: 'male' };
+            appState.weightHistory.push({ date: new Date().toISOString().split('T')[0], weight: weight });
+
+            saveData();
+            
+            // Animation out
+            gsap.to('#onboarding', { opacity: 0, duration: 0.5, onComplete: () => {
+                document.getElementById('onboarding').classList.add('hidden');
+                initApp();
+            }});
+        });
+
+        function saveData() {
+            localStorage.setItem('fitTrackerData', JSON.stringify(appState));
+        }
+
+        function initApp() {
+            updateDashboard();
+            updateProfileUI();
+            renderCalendar();
+            loadDietDay(selectedDietDay);
+            
+            // Initial Animation for dashboard
+            gsap.from('#home > div', {
+                y: 20,
+                opacity: 0,
+                stagger: 0.1,
+                duration: 0.8,
+                ease: "power2.out"
+            });
+        }
+
+        // --- ROUTING ---
+        function router(pageId) {
+            // Update Title
+            const titles = { 'home': 'Dashboard', 'calendar': 'Diario Sgarri', 'diet': 'Dieta', 'profile': 'Profilo' };
+            document.getElementById('headerTitle').textContent = titles[pageId];
+
+            // Update Nav Icons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const icon = btn.querySelector('i');
+                if (btn.dataset.target === pageId) {
+                    btn.classList.remove('text-gray-500');
+                    btn.classList.add('text-brand');
+                    gsap.to(icon, { y: -5, scale: 1.2, duration: 0.3 });
+                } else {
+                    btn.classList.add('text-gray-500');
+                    btn.classList.remove('text-brand');
+                    gsap.to(icon, { y: 0, scale: 1, duration: 0.3 });
+                }
+            });
+
+            // Switch Sections with GSAP
+            const currentSection = document.querySelector('.page-section.active');
+            const nextSection = document.getElementById(pageId);
+
+            if (currentSection !== nextSection) {
+                gsap.to(currentSection, {
+                    opacity: 0,
+                    x: -20,
+                    duration: 0.3,
+                    onComplete: () => {
+                        currentSection.classList.remove('active');
+                        nextSection.classList.add('active');
+                        gsap.fromTo(nextSection, 
+                            { opacity: 0, x: 20 }, 
+                            { opacity: 1, x: 0, duration: 0.3 }
+                        );
+                        
+                        // Refresh specific components
+                        if(pageId === 'home') renderChart();
+                        if(pageId === 'calendar') renderCalendar();
+                    }
+                });
+            }
+        }
+
+        // --- DASHBOARD LOGIC ---
+        function updateDashboard() {
+            const p = appState.profile;
+            document.getElementById('dashCurrentWeight').textContent = p.currentWeight;
+            document.getElementById('dashGoalWeight').textContent = `${p.goalWeight} kg`;
+            document.getElementById('dashStartWeight').textContent = `${p.startWeight} kg`;
+            document.getElementById('userAvatar').innerHTML = `<span class="font-bold text-white">${p.name.charAt(0)}</span>`;
+
+            // BMI
+            const hM = p.height / 100;
+            const bmi = (p.currentWeight / (hM * hM)).toFixed(1);
+            document.getElementById('dashBMI').textContent = bmi;
+            
+            let bmiStatus = "Normopeso";
+            let bmiColor = "text-green-500";
+            if(bmi < 18.5) { bmiStatus = "Sottopeso"; bmiColor = "text-blue-400"; }
+            else if(bmi >= 25 && bmi < 30) { bmiStatus = "Sovrappeso"; bmiColor = "text-orange-400"; }
+            else if(bmi >= 30) { bmiStatus = "Obeso"; bmiColor = "text-red-500"; }
+            
+            const bmiEl = document.getElementById('dashBMIStatus');
+            bmiEl.textContent = bmiStatus;
+            bmiEl.className = `text-[10px] ${bmiColor}`;
+
+            // Progress Bar
+            const totalToLose = p.startWeight - p.goalWeight;
+            const lost = p.startWeight - p.currentWeight;
+            let percent = 0;
+            
+            if (p.startWeight > p.goalWeight) {
+                // Weight loss
+                percent = (lost / totalToLose) * 100;
+            } else {
+                // Bulking (Weight gain)
+                const totalToGain = p.goalWeight - p.startWeight;
+                const gained = p.currentWeight - p.startWeight;
+                percent = (gained / totalToGain) * 100;
+            }
+            
+            percent = Math.max(0, Math.min(100, percent));
+            document.getElementById('weightProgress').style.width = `${percent}%`;
+            document.getElementById('progressText').textContent = `${Math.round(percent)}% raggiunto`;
+
+            // Cheats this month
+            const now = new Date();
+            const yearMonth = now.toISOString().slice(0, 7); // YYYY-MM
+            let cheatCount = 0;
+            Object.keys(appState.cheats).forEach(dateKey => {
+                if(dateKey.startsWith(yearMonth)) cheatCount++;
+            });
+            document.getElementById('dashCheatCount').textContent = cheatCount;
+
+            renderChart();
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('weightChart').getContext('2d');
+            
+            // Prepare data: limit to last 7 entries for cleanliness on mobile or sample if too many
+            const history = appState.weightHistory.slice(-10);
+            const labels = history.map(h => {
+                const d = new Date(h.date);
+                return `${d.getDate()}/${d.getMonth()+1}`;
+            });
+            const data = history.map(h => h.weight);
+
+            if (weightChartInstance) weightChartInstance.destroy();
+
+            weightChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Peso',
+                        data: data,
+                        borderColor: '#303F9F',
+                        backgroundColor: 'rgba(48, 63, 159, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#121212',
+                        pointBorderColor: '#303F9F',
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: { color: '#666' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#666' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- WEIGHT UPDATE MODAL ---
+        function openWeightUpdateModal() {
+            const modal = document.getElementById('weightModal');
+            modal.classList.remove('hidden');
+            gsap.to(modal, { opacity: 1, duration: 0.2 });
+            document.getElementById('newWeightInput').value = appState.profile.currentWeight;
+        }
+
+        function closeWeightModal() {
+            const modal = document.getElementById('weightModal');
+            gsap.to(modal, { opacity: 0, duration: 0.2, onComplete: () => {
+                modal.classList.add('hidden');
+            }});
+        }
+
+        function confirmWeightUpdate() {
+            const newWeight = parseFloat(document.getElementById('newWeightInput').value);
+            if (newWeight) {
+                appState.profile.currentWeight = newWeight;
+                const today = new Date().toISOString().split('T')[0];
+                
+                // Check if entry for today exists, update it, else push
+                const existingIndex = appState.weightHistory.findIndex(h => h.date === today);
+                if(existingIndex >= 0) {
+                    appState.weightHistory[existingIndex].weight = newWeight;
+                } else {
+                    appState.weightHistory.push({ date: today, weight: newWeight });
+                }
+                
+                saveData();
+                updateDashboard();
+                closeWeightModal();
+            }
+        }
+
+        // --- CALENDAR LOGIC ---
+        let cheatModalDateKey = "";
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = "";
+            const year = currentCalendarDate.getFullYear();
+            const month = currentCalendarDate.getMonth();
+            
+            document.getElementById('currentMonthYear').textContent = new Date(year, month).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }).replace(/^\w/, c => c.toUpperCase());
+
+            const firstDay = new Date(year, month, 1).getDay(); // 0 = Sun
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            
+            // Adjust for Mon start (Mon=0 in UI grid logic usually, but JS Day 0 is Sun)
+            // Let's make Monday first column.
+            const padding = (firstDay === 0 ? 6 : firstDay - 1); 
+
+            for(let i=0; i<padding; i++) {
+                const empty = document.createElement('div');
+                grid.appendChild(empty);
+            }
+
+            for(let d=1; d<=daysInMonth; d++) {
+                const dayEl = document.createElement('div');
+                dayEl.className = "calendar-day bg-[#2A2A2A] text-white hover:bg-gray-700 transition-colors";
+                dayEl.textContent = d;
+
+                const dateKey = `${year}-${String(month+1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                
+                // Check if cheat
+                if(appState.cheats[dateKey]) {
+                    dayEl.classList.add('has-cheat', 'bg-red-900/20', 'text-red-400');
+                    dayEl.style.border = "1px solid rgba(239, 68, 68, 0.3)";
+                }
+
+                // Check if today
+                const todayKey = new Date().toISOString().split('T')[0];
+                if(dateKey === todayKey) {
+                    dayEl.classList.add('ring-2', 'ring-brand');
+                }
+
+                dayEl.onclick = () => openCheatModal(dateKey, d);
+                grid.appendChild(dayEl);
+            }
+
+            renderCheatList();
+        }
+
+        document.getElementById('prevMonth').onclick = () => {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
+            renderCalendar();
+        };
+        document.getElementById('nextMonth').onclick = () => {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
+            renderCalendar();
+        };
+
+        function openCheatModal(dateKey, day) {
+            cheatModalDateKey = dateKey;
+            const formattedDate = new Date(dateKey).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+            document.getElementById('cheatModalDate').textContent = formattedDate;
+            
+            const input = document.getElementById('cheatInput');
+            const deleteBtn = document.getElementById('deleteCheatBtn');
+            
+            if(appState.cheats[dateKey]) {
+                input.value = appState.cheats[dateKey];
+                deleteBtn.classList.remove('hidden');
+            } else {
+                input.value = "";
+                deleteBtn.classList.add('hidden');
+            }
+
+            const modal = document.getElementById('cheatModal');
+            const content = document.getElementById('cheatModalContent');
+            modal.classList.remove('hidden');
+            // GSAP Entrance
+            gsap.to(modal, { opacity: 1, duration: 0.2 });
+            gsap.fromTo(content, { scale: 0.9, y: 20 }, { scale: 1, y: 0, duration: 0.3, ease: "back.out(1.7)" });
+        }
+
+        function closeCheatModal() {
+            const modal = document.getElementById('cheatModal');
+            gsap.to(modal, { opacity: 0, duration: 0.2, onComplete: () => {
+                modal.classList.add('hidden');
+            }});
+        }
+
+        function saveCheatMeal() {
+            const text = document.getElementById('cheatInput').value.trim();
+            if(text) {
+                appState.cheats[cheatModalDateKey] = text;
+            } else {
+                delete appState.cheats[cheatModalDateKey];
+            }
+            saveData();
+            renderCalendar();
+            closeCheatModal();
+            updateDashboard(); // Update counts
+        }
+
+        function deleteCheatMeal() {
+            delete appState.cheats[cheatModalDateKey];
+            saveData();
+            renderCalendar();
+            closeCheatModal();
+            updateDashboard();
+        }
+
+        function renderCheatList() {
+            const list = document.getElementById('cheatList');
+            list.innerHTML = "";
+            
+            // Get last 5 cheats sorted desc
+            const dates = Object.keys(appState.cheats).sort().reverse().slice(0, 5);
+            
+            if(dates.length === 0) {
+                list.innerHTML = `<p class="text-gray-600 text-center text-xs py-4">Nessuno sgarro recente. Bravo!</p>`;
+                return;
+            }
+
+            dates.forEach(date => {
+                const item = document.createElement('div');
+                item.className = "flex items-start gap-3 border-b border-gray-800 pb-2 last:border-0";
+                const dObj = new Date(date);
+                const dayNum = dObj.getDate();
+                const monthShort = dObj.toLocaleDateString('it-IT', { month: 'short' });
+
+                item.innerHTML = `
+                    <div class="bg-gray-800 rounded-lg p-2 text-center min-w-[50px]">
+                        <span class="block text-xs text-gray-400 uppercase">${monthShort}</span>
+                        <span class="block text-lg font-bold text-white leading-none">${dayNum}</span>
+                    </div>
+                    <div>
+                        <p class="text-gray-300 text-sm">${appState.cheats[date]}</p>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        // --- DIET LOGIC ---
+        function renderDietNav() {
+            const nav = document.getElementById('dietDaysNav');
+            nav.innerHTML = "";
+            
+            // Reorder to start with Monday (1) -> Sunday (0)
+            const order = [1, 2, 3, 4, 5, 6, 0];
+            
+            order.forEach(dayIndex => {
+                const btn = document.createElement('button');
+                const isSelected = selectedDietDay === dayIndex;
+                btn.className = `flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-all ${
+                    isSelected ? 'bg-brand text-white shadow-lg shadow-indigo-500/30' : 'bg-gray-800 text-gray-400'
+                }`;
+                btn.textContent = daysMap[dayIndex].substring(0, 3);
+                btn.onclick = () => {
+                    selectedDietDay = dayIndex;
+                    renderDietNav(); // refresh styles
+                    loadDietDay(dayIndex);
+                    
+                    // Animate content change
+                    gsap.from('#dietText', { opacity: 0, y: 10, duration: 0.3 });
+                };
+                nav.appendChild(btn);
+            });
+        }
+
+        function loadDietDay(dayIndex) {
+            document.getElementById('dietActiveDayTitle').textContent = daysMap[dayIndex];
+            document.getElementById('dietText').value = appState.diet[dayIndex] || "";
+        }
+
+        function saveDiet() {
+            const text = document.getElementById('dietText').value;
+            appState.diet[selectedDietDay] = text;
+            saveData();
+            
+            // Feedback animation
+            const btn = document.querySelector('#diet button'); // Save btn
+            const originalText = btn.textContent;
+            btn.textContent = "Salvato!";
+            btn.classList.add('bg-green-500');
+            setTimeout(() => {
+                btn.textContent = originalText;
+                btn.classList.remove('bg-green-500');
+            }, 2000);
+        }
+
+        // --- PROFILE LOGIC ---
+        function updateProfileUI() {
+            const p = appState.profile;
+            document.getElementById('profileNameDisplay').textContent = p.name;
+            document.getElementById('profileInitials').textContent = p.name.charAt(0).toUpperCase();
+            
+            document.getElementById('profileName').value = p.name;
+            document.getElementById('profileWeight').value = p.currentWeight;
+            document.getElementById('profileHeight').value = p.height;
+            document.getElementById('profileGoal').value = p.goalWeight;
+            document.getElementById('profileGender').value = p.gender || 'male';
+        }
+
+        function saveProfileChanges() {
+            const p = appState.profile;
+            p.name = document.getElementById('profileName').value;
+            p.currentWeight = parseFloat(document.getElementById('profileWeight').value);
+            p.height = parseInt(document.getElementById('profileHeight').value);
+            p.goalWeight = parseFloat(document.getElementById('profileGoal').value);
+            p.gender = document.getElementById('profileGender').value;
+            
+            // Also update history if weight changed here
+            const today = new Date().toISOString().split('T')[0];
+            const lastEntry = appState.weightHistory[appState.weightHistory.length-1];
+            if(lastEntry.date === today) {
+                lastEntry.weight = p.currentWeight;
+            } else {
+                appState.weightHistory.push({ date: today, weight: p.currentWeight });
+            }
+
+            saveData();
+            updateProfileUI();
+            updateDashboard(); // Refresh dash numbers
+            
+            alert('Profilo aggiornato!');
+        }
+
+        function resetApp() {
+            if(confirm("Sei sicuro di voler cancellare TUTTI i dati? Questa azione è irreversibile.")) {
+                localStorage.removeItem('fitTrackerData');
+                location.reload();
+            }
+        }
+
+    </script>
+</body>
+</html>
