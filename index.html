@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>FitTracker - La tua salute</title>
+    <title>Fitly - La tua salute</title>
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -23,6 +23,7 @@
     <style>
         :root {
             --primary: #303F9F;
+            --accent: #FF5722; /* Colore per lo Streak (Arancione fiamma) */
             --dark: #121212;
             --card-bg: #1E1E1E;
             --text-main: #ffffff;
@@ -59,6 +60,10 @@
         .text-brand { color: var(--primary); }
         .border-brand { border-color: var(--primary); }
 
+        /* Colore Streak */
+        .text-streak { color: var(--accent); }
+        .bg-streak { background-color: var(--accent); }
+
         /* Input styling personalizzato */
         .custom-input {
             background: #2A2A2A;
@@ -76,23 +81,13 @@
         .page-section {
             display: none; /* Nascosto di default */
             opacity: 0;
-            padding-bottom: 80px; /* Spazio per la navbar */
+            padding-bottom: 90px; /* Spazio per la navbar leggermente aumentato */
         }
         
+        /* FIX BUG VISIBILITÀ: Aggiunto opacity: 1 qui */
         .page-section.active {
             display: block;
-        }
-
-        /* Floating Action Button style pulsing */
-        .pulse-shadow {
-            box-shadow: 0 0 0 0 rgba(48, 63, 159, 0.7);
-            animation: pulse-blue 2s infinite;
-        }
-
-        @keyframes pulse-blue {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(48, 63, 159, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(48, 63, 159, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(48, 63, 159, 0); }
+            opacity: 1; 
         }
 
         /* Calendar Grid */
@@ -119,6 +114,17 @@
             height: 4px;
             border-radius: 50%;
             background-color: #ef4444; /* Rosso per lo sgarro */
+        }
+
+        /* Streak Button Animation */
+        .streak-btn-glow {
+            box-shadow: 0 0 20px rgba(255, 87, 34, 0.4);
+            animation: pulse-orange 2s infinite;
+        }
+        @keyframes pulse-orange {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(255, 87, 34, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 87, 34, 0); }
         }
     </style>
 </head>
@@ -218,13 +224,13 @@
                     <p class="text-xl font-bold" id="dashBMI">--</p>
                     <p class="text-[10px] text-gray-500" id="dashBMIStatus">Calcolo...</p>
                 </div>
-                <div class="glass-panel p-4 rounded-2xl flex flex-col items-center justify-center text-center">
-                    <div class="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center mb-2">
-                        <i class="fas fa-pizza-slice text-red-500"></i>
+                <div class="glass-panel p-4 rounded-2xl flex flex-col items-center justify-center text-center cursor-pointer" onclick="router('streak')">
+                    <div class="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center mb-2">
+                        <i class="fas fa-fire text-orange-500"></i>
                     </div>
-                    <p class="text-xs text-gray-400">Sgarri Mese</p>
-                    <p class="text-xl font-bold" id="dashCheatCount">0</p>
-                    <p class="text-[10px] text-gray-500">Questo mese</p>
+                    <p class="text-xs text-gray-400">Streak</p>
+                    <p class="text-xl font-bold" id="dashStreakVal">0</p>
+                    <p class="text-[10px] text-gray-500">giorni perfetti</p>
                 </div>
             </div>
 
@@ -233,6 +239,43 @@
                 <h3 class="text-sm font-semibold mb-4 text-gray-300">Andamento Peso</h3>
                 <div class="h-48 w-full">
                     <canvas id="weightChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- STREAK SECTION (NEW) -->
+        <section id="streak" class="page-section px-6">
+            <div class="text-center mb-8">
+                <h2 class="text-white text-lg font-bold mb-2">Costanza è la chiave</h2>
+                <p class="text-gray-400 text-sm">Mantieni la serie attiva seguendo la dieta.</p>
+            </div>
+
+            <div class="glass-panel p-8 rounded-full aspect-square flex flex-col items-center justify-center relative max-w-[300px] mx-auto mb-8 border-2 border-orange-500/20 shadow-2xl shadow-orange-900/20">
+                <div class="absolute inset-0 rounded-full bg-gradient-to-b from-orange-500/5 to-transparent"></div>
+                <i class="fas fa-fire text-6xl text-orange-500 mb-4 animate-pulse"></i>
+                <h3 class="text-5xl font-bold text-white mb-1" id="streakPageCount">0</h3>
+                <p class="text-orange-400 font-semibold uppercase tracking-wider text-xs">Giorni di fila</p>
+            </div>
+
+            <!-- Action Button Area -->
+            <div id="streakActionArea" class="text-center">
+                <p class="text-white font-bold mb-4">Giornata perfetta oggi?</p>
+                <div class="flex gap-4 justify-center">
+                    <button id="streakBtnYes" onclick="updateStreak(true)" class="bg-gradient-to-r from-orange-500 to-red-500 w-full py-4 rounded-2xl font-bold text-white shadow-lg text-lg flex items-center justify-center gap-2 streak-btn-glow active:scale-95 transition-transform">
+                        <i class="fas fa-check-circle"></i> SÌ, FATTO!
+                    </button>
+                </div>
+                <p class="text-xs text-gray-500 mt-4">Conferma solo a fine giornata o se sei sicuro.</p>
+            </div>
+
+            <!-- Timer Area (Hidden by default) -->
+            <div id="streakTimerArea" class="hidden text-center glass-panel p-6 rounded-2xl">
+                <i class="fas fa-hourglass-half text-brand text-3xl mb-3"></i>
+                <h3 class="text-white font-bold text-lg mb-1">Ottimo lavoro!</h3>
+                <p class="text-gray-400 text-sm mb-4">Hai già registrato la tua giornata.</p>
+                <div class="bg-[#121212] rounded-lg p-3 inline-block">
+                    <p class="text-xs text-gray-500 uppercase mb-1">Prossimo check-in tra</p>
+                    <p class="text-xl font-mono text-brand font-bold" id="streakCountdown">00:00:00</p>
                 </div>
             </div>
         </section>
@@ -325,7 +368,7 @@
                     </div>
                 </div>
 
-                <button type="button" onclick="saveProfileChanges()" class="w-full bg-brand text-white font-bold py-4 rounded-xl shadow-lg active:scale-95 transition-transform">
+                <button type="button" onclick="saveProfileChanges()" class="w-full bg-brand text-white font-bold py-4 rounded-xl transition-transform">
                     Salva Modifiche
                 </button>
                 
@@ -338,11 +381,16 @@
     </main>
 
     <!-- BOTTOM NAVIGATION -->
-    <nav class="fixed bottom-0 left-0 w-full bg-[#121212]/90 backdrop-blur-md border-t border-white/5 pb-safe z-40 max-w-md mx-auto right-0">
-        <div class="flex justify-around items-center h-16 px-2">
+    <nav class="fixed bottom-0 left-0 w-full bg-[#121212]/95 backdrop-blur-md border-t border-white/5 pb-safe z-40 max-w-md mx-auto right-0">
+        <div class="flex justify-around items-center h-16 px-1">
             <button onclick="router('home')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-brand" data-target="home">
                 <i class="fas fa-home text-xl mb-1 transition-transform"></i>
                 <span class="text-[10px] font-medium">Home</span>
+            </button>
+ <!-- STREAK NAV BUTTON -->
+            <button onclick="router('streak')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-gray-500" data-target="streak">
+                <i class="fas fa-fire text-xl mb-1 transition-transform"></i>
+                <span class="text-[10px] font-medium">Streak</span>
             </button>
             <button onclick="router('calendar')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-gray-500" data-target="calendar">
                 <i class="fas fa-calendar-alt text-xl mb-1 transition-transform"></i>
@@ -401,7 +449,9 @@
             cheats: {}, // { 'YYYY-MM-DD': 'Pizza' }
             diet: { // 0 = Domenica, 1 = Lunedì...
                 1: "", 2: "", 3: "", 4: "", 5: "", 6: "", 0: ""
-            }
+            },
+            streak: 0,
+            lastStreakDate: null // 'YYYY-MM-DD'
         };
 
         let appState = JSON.parse(localStorage.getItem('fitTrackerData')) || null;
@@ -410,11 +460,11 @@
         const daysMap = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
         let currentCalendarDate = new Date();
         let selectedDietDay = new Date().getDay();
-        // Fix for Sunday=0 to match logic if needed, but array indexing is fine.
-        if (selectedDietDay === 0) selectedDietDay = 0; // Explicitly handle Sunday
+        if (selectedDietDay === 0) selectedDietDay = 0;
         
         // Chart instance
         let weightChartInstance = null;
+        let streakTimerInterval = null;
 
         // --- INITIALIZATION ---
         document.addEventListener('DOMContentLoaded', () => {
@@ -422,6 +472,11 @@
                 // Show Onboarding
                 document.getElementById('onboarding').classList.remove('hidden');
             } else {
+                // Migrate old state if streak is missing
+                if(appState.streak === undefined) {
+                    appState.streak = 0;
+                    appState.lastStreakDate = null;
+                }
                 initApp();
             }
 
@@ -463,6 +518,7 @@
             updateProfileUI();
             renderCalendar();
             loadDietDay(selectedDietDay);
+            checkStreakStatus();
             
             // Initial Animation for dashboard
             gsap.from('#home > div', {
@@ -477,19 +533,30 @@
         // --- ROUTING ---
         function router(pageId) {
             // Update Title
-            const titles = { 'home': 'Dashboard', 'calendar': 'Diario Sgarri', 'diet': 'Dieta', 'profile': 'Profilo' };
+            const titles = { 
+                'home': 'Dashboard', 
+                'calendar': 'Diario Sgarri', 
+                'diet': 'Dieta', 
+                'profile': 'Profilo',
+                'streak': 'Streak'
+            };
             document.getElementById('headerTitle').textContent = titles[pageId];
 
             // Update Nav Icons
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 const icon = btn.querySelector('i');
+                const label = btn.querySelector('span');
+                const isStreakBtn = btn.dataset.target === 'streak';
+                
                 if (btn.dataset.target === pageId) {
                     btn.classList.remove('text-gray-500');
-                    btn.classList.add('text-brand');
+                    if(isStreakBtn) btn.classList.add('text-orange-500'); // Arancione per streak
+                    else btn.classList.add('text-brand');
+                    
                     gsap.to(icon, { y: -5, scale: 1.2, duration: 0.3 });
                 } else {
                     btn.classList.add('text-gray-500');
-                    btn.classList.remove('text-brand');
+                    btn.classList.remove('text-brand', 'text-orange-500');
                     gsap.to(icon, { y: 0, scale: 1, duration: 0.3 });
                 }
             });
@@ -514,6 +581,7 @@
                         // Refresh specific components
                         if(pageId === 'home') renderChart();
                         if(pageId === 'calendar') renderCalendar();
+                        if(pageId === 'streak') checkStreakStatus();
                     }
                 });
             }
@@ -526,6 +594,9 @@
             document.getElementById('dashGoalWeight').textContent = `${p.goalWeight} kg`;
             document.getElementById('dashStartWeight').textContent = `${p.startWeight} kg`;
             document.getElementById('userAvatar').innerHTML = `<span class="font-bold text-white">${p.name.charAt(0)}</span>`;
+            
+            // Streak on Dashboard
+            document.getElementById('dashStreakVal').textContent = appState.streak || 0;
 
             // BMI
             const hM = p.height / 100;
@@ -548,10 +619,8 @@
             let percent = 0;
             
             if (p.startWeight > p.goalWeight) {
-                // Weight loss
                 percent = (lost / totalToLose) * 100;
             } else {
-                // Bulking (Weight gain)
                 const totalToGain = p.goalWeight - p.startWeight;
                 const gained = p.currentWeight - p.startWeight;
                 percent = (gained / totalToGain) * 100;
@@ -561,22 +630,12 @@
             document.getElementById('weightProgress').style.width = `${percent}%`;
             document.getElementById('progressText').textContent = `${Math.round(percent)}% raggiunto`;
 
-            // Cheats this month
-            const now = new Date();
-            const yearMonth = now.toISOString().slice(0, 7); // YYYY-MM
-            let cheatCount = 0;
-            Object.keys(appState.cheats).forEach(dateKey => {
-                if(dateKey.startsWith(yearMonth)) cheatCount++;
-            });
-            document.getElementById('dashCheatCount').textContent = cheatCount;
-
             renderChart();
         }
 
         function renderChart() {
             const ctx = document.getElementById('weightChart').getContext('2d');
             
-            // Prepare data: limit to last 7 entries for cleanliness on mobile or sample if too many
             const history = appState.weightHistory.slice(-10);
             const labels = history.map(h => {
                 const d = new Date(h.date);
@@ -623,6 +682,77 @@
             });
         }
 
+        // --- STREAK LOGIC ---
+        function updateStreak(isPerfect) {
+            if (isPerfect) {
+                const today = new Date().toISOString().split('T')[0];
+                
+                // Prevent double clicking same day
+                if(appState.lastStreakDate === today) return;
+
+                appState.streak = (appState.streak || 0) + 1;
+                appState.lastStreakDate = today;
+                
+                saveData();
+                updateDashboard();
+                checkStreakStatus();
+                
+                // Celebration Animation
+                const section = document.getElementById('streak');
+                // Simple confetti-like effect using GSAP (simplified visual pop)
+                gsap.to('#streakPageCount', { scale: 1.5, color: '#FFD700', duration: 0.3, yoyo: true, repeat: 1 });
+            }
+        }
+
+        function checkStreakStatus() {
+            const countEl = document.getElementById('streakPageCount');
+            const btnArea = document.getElementById('streakActionArea');
+            const timerArea = document.getElementById('streakTimerArea');
+            const today = new Date().toISOString().split('T')[0];
+
+            countEl.textContent = appState.streak || 0;
+
+            if (appState.lastStreakDate === today) {
+                // Already done today
+                btnArea.classList.add('hidden');
+                timerArea.classList.remove('hidden');
+                startStreakTimer();
+            } else {
+                // Available
+                btnArea.classList.remove('hidden');
+                timerArea.classList.add('hidden');
+                if(streakTimerInterval) clearInterval(streakTimerInterval);
+            }
+        }
+
+        function startStreakTimer() {
+            if(streakTimerInterval) clearInterval(streakTimerInterval);
+            
+            function updateTimer() {
+                const now = new Date();
+                const tomorrow = new Date(now);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                tomorrow.setHours(0, 0, 0, 0);
+                
+                const diff = tomorrow - now;
+                
+                if (diff <= 0) {
+                    checkStreakStatus(); // Refresh to show button
+                    return;
+                }
+
+                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+                document.getElementById('streakCountdown').textContent = 
+                    `${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+            }
+            
+            updateTimer();
+            streakTimerInterval = setInterval(updateTimer, 1000);
+        }
+
         // --- WEIGHT UPDATE MODAL ---
         function openWeightUpdateModal() {
             const modal = document.getElementById('weightModal');
@@ -644,7 +774,6 @@
                 appState.profile.currentWeight = newWeight;
                 const today = new Date().toISOString().split('T')[0];
                 
-                // Check if entry for today exists, update it, else push
                 const existingIndex = appState.weightHistory.findIndex(h => h.date === today);
                 if(existingIndex >= 0) {
                     appState.weightHistory[existingIndex].weight = newWeight;
@@ -657,8 +786,7 @@
                 closeWeightModal();
             }
         }
-
-        // --- CALENDAR LOGIC ---
+          // --- CALENDAR LOGIC ---
         let cheatModalDateKey = "";
 
         function renderCalendar() {
@@ -672,8 +800,6 @@
             const firstDay = new Date(year, month, 1).getDay(); // 0 = Sun
             const daysInMonth = new Date(year, month + 1, 0).getDate();
             
-            // Adjust for Mon start (Mon=0 in UI grid logic usually, but JS Day 0 is Sun)
-            // Let's make Monday first column.
             const padding = (firstDay === 0 ? 6 : firstDay - 1); 
 
             for(let i=0; i<padding; i++) {
@@ -688,13 +814,11 @@
 
                 const dateKey = `${year}-${String(month+1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 
-                // Check if cheat
                 if(appState.cheats[dateKey]) {
                     dayEl.classList.add('has-cheat', 'bg-red-900/20', 'text-red-400');
                     dayEl.style.border = "1px solid rgba(239, 68, 68, 0.3)";
                 }
 
-                // Check if today
                 const todayKey = new Date().toISOString().split('T')[0];
                 if(dateKey === todayKey) {
                     dayEl.classList.add('ring-2', 'ring-brand');
@@ -735,7 +859,6 @@
             const modal = document.getElementById('cheatModal');
             const content = document.getElementById('cheatModalContent');
             modal.classList.remove('hidden');
-            // GSAP Entrance
             gsap.to(modal, { opacity: 1, duration: 0.2 });
             gsap.fromTo(content, { scale: 0.9, y: 20 }, { scale: 1, y: 0, duration: 0.3, ease: "back.out(1.7)" });
         }
@@ -757,7 +880,7 @@
             saveData();
             renderCalendar();
             closeCheatModal();
-            updateDashboard(); // Update counts
+            updateDashboard();
         }
 
         function deleteCheatMeal() {
@@ -772,7 +895,6 @@
             const list = document.getElementById('cheatList');
             list.innerHTML = "";
             
-            // Get last 5 cheats sorted desc
             const dates = Object.keys(appState.cheats).sort().reverse().slice(0, 5);
             
             if(dates.length === 0) {
@@ -805,14 +927,13 @@
             const nav = document.getElementById('dietDaysNav');
             nav.innerHTML = "";
             
-            // Reorder to start with Monday (1) -> Sunday (0)
             const order = [1, 2, 3, 4, 5, 6, 0];
             
             order.forEach(dayIndex => {
                 const btn = document.createElement('button');
                 const isSelected = selectedDietDay === dayIndex;
                 btn.className = `flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-all ${
-                    isSelected ? 'bg-brand text-white shadow-lg shadow-indigo-500/30' : 'bg-gray-800 text-gray-400'
+                    isSelected ? 'bg-brand text-white ' : 'bg-gray-800 text-gray-400'
                 }`;
                 btn.textContent = daysMap[dayIndex].substring(0, 3);
                 btn.onclick = () => {
@@ -820,7 +941,6 @@
                     renderDietNav(); // refresh styles
                     loadDietDay(dayIndex);
                     
-                    // Animate content change
                     gsap.from('#dietText', { opacity: 0, y: 10, duration: 0.3 });
                 };
                 nav.appendChild(btn);
@@ -837,8 +957,7 @@
             appState.diet[selectedDietDay] = text;
             saveData();
             
-            // Feedback animation
-            const btn = document.querySelector('#diet button'); // Save btn
+            const btn = document.querySelector('#diet button');
             const originalText = btn.textContent;
             btn.textContent = "Salvato!";
             btn.classList.add('bg-green-500');
@@ -869,7 +988,6 @@
             p.goalWeight = parseFloat(document.getElementById('profileGoal').value);
             p.gender = document.getElementById('profileGender').value;
             
-            // Also update history if weight changed here
             const today = new Date().toISOString().split('T')[0];
             const lastEntry = appState.weightHistory[appState.weightHistory.length-1];
             if(lastEntry.date === today) {
@@ -880,7 +998,7 @@
 
             saveData();
             updateProfileUI();
-            updateDashboard(); // Refresh dash numbers
+            updateDashboard();
             
             alert('Profilo aggiornato!');
         }
